@@ -14,17 +14,14 @@ namespace password_manager::features {
 #if !BUILDFLAG(IS_ANDROID)
 // Enables sharing credentials with Gemini (`RemoteActorType::kGemini`) by
 // uploading them to Passbox and granting the actor permission to use them.
-BASE_FEATURE(kRemoteActorCredentialSharing, base::FEATURE_ENABLED_BY_DEFAULT);
+// REBA: off (it was on). No saved passwords are shared with AI agents.
+BASE_FEATURE(kRemoteActorCredentialSharing, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables sharing credentials with Search Agent (`RemoteActorType::kSearch`)
 // by uploading them to Passbox and granting the actor permission to use them.
+// REBA: off (it was on outside iOS).
 BASE_FEATURE(kRemoteActorCredentialSharingSearch,
-#if BUILDFLAG(IS_IOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_ENABLED_BY_DEFAULT
-#endif
-);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Gates pre-consented remote actor credential sharing. Disabled by default;
 // when disabled, `user_has_already_consented` is ignored and normal

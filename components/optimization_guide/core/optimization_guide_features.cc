@@ -86,7 +86,7 @@ BASE_FEATURE(kOptimizationGuidePredictionModelKillswitch,
 
 // Whether to enable model execution.
 BASE_FEATURE(kOptimizationGuideModelExecution,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Force show the AI page and all AI feature sub-pages in settings, even if they
 // would be unavailable otherwise. This is meant for development and test
