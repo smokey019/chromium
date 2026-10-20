@@ -43,6 +43,7 @@ enum TabContextMenuCommand {
   CommandAiModeUnshare,
   CommandToggleFocusGroup,
   CommandCopyLinks,
+  CommandToggleTabMuted,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/histograms.xml:TabContextMenuCommand)
 
