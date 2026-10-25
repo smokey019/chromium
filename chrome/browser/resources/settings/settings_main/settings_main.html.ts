@@ -71,6 +71,14 @@ ${this.showResetProfileBanner_ ? html`
     </div>
   ` : ''}
 
+  ${this.showPage_(this.pageVisibility_?.adblock) ? html`
+    <div slot="view" id="adblock">
+      ${this.renderPlugin_(this.routes_.ADBLOCK) ? html`
+        <settings-adblock-page></settings-adblock-page>
+      ` : ''}
+    </div>
+  ` : ''}
+
   ${this.showAiPage_(this.pageVisibility_?.ai) ? html`
     <div slot="view" id="ai">
       ${this.renderPlugin_(this.routes_.AI) ? html`
