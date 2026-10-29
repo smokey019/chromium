@@ -440,6 +440,10 @@ function createRoutes(): SettingsRoutes {
         '/adblock', 'adblock', 'Ad blocker', 'settings:block');
   }
 
+  // REBA: the release notes.
+  r.WHATS_NEW = r.BASIC.createSection(
+      '/whatsNew', 'whatsNew', 'What\'s new', 'settings20:checklist');
+
   return r as unknown as SettingsRoutes;
 }
 

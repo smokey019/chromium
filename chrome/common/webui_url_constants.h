@@ -591,6 +591,8 @@ inline constexpr char kShoppingSubPage[] = "shopping";
 inline constexpr char kOffersAndLoyaltyCardsSubPage[] = "offersAndLoyaltyCards";
 inline constexpr char kPeopleSubPage[] = "people";
 inline constexpr char kPerformanceSubPage[] = "performance";
+// REBA: the release notes.
+inline constexpr char kRebaWhatsNewSubPage[] = "whatsNew";
 inline constexpr char kPrivacyGuideSubPage[] = "privacy/guide";
 inline constexpr char kPrivacySandboxMeasurementSubpage[] =
     "adPrivacy/measurement";

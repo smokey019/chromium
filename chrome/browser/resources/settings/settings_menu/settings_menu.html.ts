@@ -174,6 +174,12 @@ export function getHtml(this: SettingsMenuElement) {
       <span class="menu-label">$i18n{aboutPageTitle}</span>
       <cr-ripple></cr-ripple>
     </a>
+    <a role="menuitem" id="whatsNew" href="/whatsNew"
+        class="cr-nav-menu-item menu-item">
+      <cr-icon icon="settings20:checklist"></cr-icon>
+      <span class="menu-label">What's new</span>
+      <cr-ripple></cr-ripple>
+    </a>
     ${this.settingsRefresh2026Enabled_ && this.isManaged_ && this.collapsed ?
         html`
       <a role="menuitem" id="managementIcon" href="${this.managementPageUrl_}"
