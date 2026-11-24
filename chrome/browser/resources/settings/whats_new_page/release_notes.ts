@@ -19,6 +19,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '159.0.8154.45',
+    date: '2026-11-24',
+    changes: [
+      'Security update. It has the fix from Chromium\'s emergency update of ' +
+          'November 23 (CVE-2026-134401, rated critical) and the other ' +
+          'security fixes Chromium 159 has received since.',
+    ],
+  },
+  {
     version: '159.0.8154.6',
     date: '2026-11-14',
     changes: [
