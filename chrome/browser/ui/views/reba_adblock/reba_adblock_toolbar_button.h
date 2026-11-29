@@ -44,6 +44,11 @@ class RebaAdblockToolbarButton : public ToolbarButton,
   void OnBlockedCountChanged(RebaAdblockTabHelper* helper) override;
   void OnTabHelperDestroyed(RebaAdblockTabHelper* helper) override;
 
+ protected:
+  // ToolbarButton: green while the ad blocker is on for the page, red while
+  // it is turned off or the site is trusted.
+  SkColor GetForegroundColor(ButtonState state) const override;
+
  private:
   void ButtonPressed();
   void OnActiveTabChanged(BrowserWindowInterface* browser);

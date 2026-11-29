@@ -26,6 +26,10 @@ namespace {
 // at most this often.
 constexpr base::TimeDelta kUpdateDelay = base::Milliseconds(100);
 
+// Readable on light and dark toolbars alike.
+constexpr SkColor kShieldOnColor = SkColorSetRGB(0x2E, 0xA0, 0x43);
+constexpr SkColor kShieldOffColor = SkColorSetRGB(0xE0, 0x3E, 0x2F);
+
 }  // namespace
 
 RebaAdblockToolbarButton::RebaAdblockToolbarButton(
@@ -103,13 +107,17 @@ void RebaAdblockToolbarButton::UpdateState() {
   content::WebContents* contents = ActiveContents();
   const GURL url = contents ? contents->GetLastCommittedURL() : GURL();
 
-  const bool active = service && service->IsEnabled() &&
-                      url.SchemeIsHTTPOrHTTPS() && !service->IsSiteTrusted(url);
+  // On unless it is switched off, or off for this site. Pages it doesn't apply
+  // to (the New Tab page, settings) show it on, so the color always answers
+  // "is the ad blocker on?".
+  const bool on = service && service->IsEnabled() &&
+                  !(url.SchemeIsHTTPOrHTTPS() && service->IsSiteTrusted(url));
+  const bool active = on && url.SchemeIsHTTPOrHTTPS();
   // Setting the icon or the text lays the toolbar out again; skip it when
   // nothing changed.
-  if (active != shows_active_icon_) {
-    shows_active_icon_ = active;
-    SetVectorIcon(active ? kRebaAdblockShieldIcon : kRebaAdblockShieldOffIcon);
+  if (on != shows_active_icon_) {
+    shows_active_icon_ = on;
+    SetVectorIcon(on ? kRebaAdblockShieldIcon : kRebaAdblockShieldOffIcon);
   }
 
   std::u16string text;
@@ -127,6 +135,13 @@ void RebaAdblockToolbarButton::UpdateState() {
   if (text != GetText()) {
     SetText(text);
   }
+}
+
+SkColor RebaAdblockToolbarButton::GetForegroundColor(ButtonState state) const {
+  if (state == STATE_DISABLED) {
+    return ToolbarButton::GetForegroundColor(state);
+  }
+  return shows_active_icon_ ? kShieldOnColor : kShieldOffColor;
 }
 
 void RebaAdblockToolbarButton::ButtonPressed() {
