@@ -27,6 +27,11 @@
 // "sign in" pop-ups, share dialogs and payment windows keep working, and so do
 // new windows on the same site.
 //
+// The same click rules stop a script sending this tab to another site
+// ("tab-under", see below). It also clears the way to the video player: an ad script's empty layer over
+// the player, which stays when its pop-up doesn't come, is made click-through
+// and the click passed on (see "Click-catching layers" below).
+//
 // A refused window is reported through an attribute and an event of a random
 // name, which the isolated world of the ad blocker listens for. The name
 // replaces the placeholder below for each document.
@@ -46,6 +51,11 @@ const apply = Reflect.apply;
 const NativeProxy = Proxy;
 const querySelectorAll = win.Document.prototype.querySelectorAll;
 const getAttribute = win.Element.prototype.getAttribute;
+const elementsFromPoint = win.Document.prototype.elementsFromPoint;
+const dispatchEventOf = win.EventTarget.prototype.dispatchEvent;
+const setTimeoutOf = win.setTimeout.bind(win);
+const MouseEventCtor = win.MouseEvent;
+const PointerEventCtor = win.PointerEvent || win.MouseEvent;
 
 // How long after a click it still explains a window. User activation lasts
 // about five seconds.
@@ -272,6 +282,11 @@ function inGlobalCaptureListener() {
 let lastRefusalTime = -Infinity;
 const RETRY_WINDOW_MS = 1500;
 
+// When script last asked for a window showing this very page: the first half
+// of a "tab-under", which opens the page again in a new tab and then sends
+// this tab to the ad.
+let lastSelfOpenTime = -Infinity;
+
 // Whether the new window that script wants at `rawUrl` is a hijack.
 function shouldRefuse(rawUrl, targetName) {
   const refuse = decide(rawUrl, targetName);
@@ -310,7 +325,11 @@ function decide(rawUrl, targetName) {
     }
     if (isWeb(destination)) {
       if (siteOf(destination.hostname) === ownSite) {
-        return false;
+        if (!sameDestination(destination, win.location)) {
+          return false;
+        }
+        // The page opening itself again is judged like any other window.
+        lastSelfOpenTime = nowOf();
       }
     } else if (destination.protocol !== 'about:') {
       // mailto:, tel:, blob: and so on are not ad pages.
@@ -378,6 +397,194 @@ function refuse(url, how) {
   }
 }
 
+// --- Click-catching layers over the player ----------------------------------
+//
+// Ad scripts put an empty, see-through layer of their own exactly over the
+// video player, so that the first click on the player is theirs: they open
+// their pop-up from it and only then take the layer away. When the pop-up is
+// refused, or never comes because the lists kept the ad script from fetching
+// it, the layer stays and swallows every click on the player and its controls
+// (streameast, 2026-11-24). Such a layer is made click-through when it is
+// clicked, and the click is passed on to the player under it.
+
+const MEDIA_TAGS = new Set(['video', 'iframe', 'embed', 'object']);
+const FRAME_TAGS = new Set(['iframe', 'embed', 'object', 'frame']);
+
+// How far apart the edges of the layer and the player may be.
+const SAME_BOX_PX = 3;
+
+function isClear(color) {
+  return color === 'transparent' || /,\s*0(\.0*)?\)$/.test(color);
+}
+
+function paintsNothing(style) {
+  if (style.opacity === '0') {
+    return true;
+  }
+  if (style.backgroundImage !== 'none' || !isClear(style.backgroundColor) ||
+      style.boxShadow !== 'none' ||
+      (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 &&
+       !isClear(style.outlineColor))) {
+    return false;
+  }
+  for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+    if (style['border' + side + 'Style'] !== 'none' &&
+        parseFloat(style['border' + side + 'Width']) > 0 &&
+        !isClear(style['border' + side + 'Color'])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasNoPseudoContent(element) {
+  for (const pseudo of ['::before', '::after']) {
+    const content = computedStyleOf(element, pseudo).content;
+    if (content && content !== 'none' && content !== 'normal') {
+      return false;
+    }
+  }
+  return true;
+}
+
+// An empty element that paints nothing, put straight into the page body and
+// positioned over the page: not part of the page's own layout.
+function isEmptyLayer(element) {
+  const parent = element.parentNode;
+  if (parent !== doc.body && parent !== doc.documentElement) {
+    return false;
+  }
+  const tag = element.localName;
+  if (tag !== 'div' && tag !== 'span' && tag !== 'ins' && tag !== 'section') {
+    return false;
+  }
+  if (element.firstElementChild || element.textContent.trim() !== '') {
+    return false;
+  }
+  const style = computedStyleOf(element);
+  if (style.position !== 'absolute' && style.position !== 'fixed') {
+    return false;
+  }
+  return paintsNothing(style) && hasNoPseudoContent(element);
+}
+
+function sameBox(a, b) {
+  return Math.abs(a.left - b.left) <= SAME_BOX_PX &&
+      Math.abs(a.top - b.top) <= SAME_BOX_PX &&
+      Math.abs(a.right - b.right) <= SAME_BOX_PX &&
+      Math.abs(a.bottom - b.bottom) <= SAME_BOX_PX;
+}
+
+// Whether `layer` lies exactly over a video or player frame under (x, y), or
+// over an element around one.
+function coversPlayer(layer, x, y) {
+  const box = layer.getBoundingClientRect();
+  if (box.width < 100 || box.height < 60) {
+    return false;
+  }
+  const stack = apply(elementsFromPoint, doc, [x, y]);
+  for (let i = 0; i < stack.length; i++) {
+    if (!MEDIA_TAGS.has(stack[i].localName)) {
+      continue;
+    }
+    let node = stack[i];
+    for (let depth = 0; node && node !== doc.body && depth < 12; depth++) {
+      if (sameBox(box, node.getBoundingClientRect())) {
+        return true;
+      }
+      node = node.parentElement;
+    }
+  }
+  return false;
+}
+
+function isDeadLayer(element, x, y) {
+  return !!element && element.nodeType === 1 && isEmptyLayer(element) &&
+      coversPlayer(element, x, y);
+}
+
+function clickThrough(layer) {
+  layer.style.setProperty('pointer-events', 'none', 'important');
+}
+
+// Gives the player the click that the layer took. A player in a frame of
+// another site can't be reached; the next click goes to it.
+function passOn(layer, x, y, original) {
+  if (!layer.isConnected) {
+    // The page took its layer away itself.
+    return;
+  }
+  let target = null;
+  const stack = apply(elementsFromPoint, doc, [x, y]);
+  for (let i = 0; i < stack.length && i < 8; i++) {
+    if (isDeadLayer(stack[i], x, y)) {
+      // Another layer of the same kind under the first.
+      clickThrough(stack[i]);
+      continue;
+    }
+    target = stack[i];
+    break;
+  }
+  if (!target || FRAME_TAGS.has(target.localName) ||
+      (target.closest && target.closest('a[href], area[href]'))) {
+    // Frames can't be clicked into, and a link isn't the player.
+    return;
+  }
+  const init = {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    view: win,
+    detail: 1,
+    clientX: x,
+    clientY: y,
+    screenX: original.screenX,
+    screenY: original.screenY,
+    ctrlKey: original.ctrlKey,
+    shiftKey: original.shiftKey,
+    altKey: original.altKey,
+    metaKey: original.metaKey,
+    button: 0,
+  };
+  const pointer = {pointerId: 1, pointerType: 'mouse', isPrimary: true};
+  const sequence = [
+    ['pointerdown', PointerEventCtor, 1, pointer],
+    ['mousedown', MouseEventCtor, 1, null],
+    ['pointerup', PointerEventCtor, 0, pointer],
+    ['mouseup', MouseEventCtor, 0, null],
+    ['click', MouseEventCtor, 0, null],
+  ];
+  for (const [type, Ctor, buttons, extra] of sequence) {
+    const options = Object.assign({}, init, extra || {}, {buttons});
+    apply(dispatchEventOf, target, [new Ctor(type, options)]);
+  }
+}
+
+win.addEventListener('click', event => {
+  if (!event.isTrusted || event.button !== 0) {
+    return;
+  }
+  try {
+    const layer = event.target;
+    const x = event.clientX;
+    const y = event.clientY;
+    if (!isDeadLayer(layer, x, y)) {
+      return;
+    }
+    clickThrough(layer);
+    // After the page has seen the click, still with its user activation.
+    setTimeoutOf(() => {
+      try {
+        passOn(layer, x, y, event);
+      } catch (e) {
+        // The next click goes through anyway.
+      }
+    }, 0);
+  } catch (e) {
+    // Leave the click alone.
+  }
+}, {capture: true});
+
 // --- Hooks
 // --------------------------------------------------------------------
 
@@ -407,6 +614,73 @@ function hookWindow(target) {
   });
 }
 hookWindow(win);
+
+// --- Tab-unders -------------------------------------------------------------
+//
+// The other half of a pop-under: instead of (or after) opening the ad in a
+// new window, the script sends this tab to the ad, often after opening the
+// page again in a new tab so that it looks as if nothing happened (onhockey,
+// 2026-11-25). The Navigation API's navigate event comes before such a
+// navigation, from inside the script that starts it, and can cancel it.
+// Navigations the user starts (links, forms, the address bar) and those to
+// the same site are left alone.
+
+// Whether a cross-site navigation of this page that script started is the
+// second half of a hijacked click.
+function refusesNavigation() {
+  const now = nowOf();
+  if (now - lastRefusalTime < RETRY_WINDOW_MS ||
+      now - lastSelfOpenTime < RETRY_WINDOW_MS) {
+    // Right after a refused window, or after the page opened itself again.
+    return true;
+  }
+  try {
+    if (!win.navigator.userActivation.isActive) {
+      // Pages send themselves elsewhere without a click all the time.
+      return false;
+    }
+  } catch (e) {
+    return false;
+  }
+  if (!last || now - last.time > MAX_CLICK_AGE_MS ||
+      (now - lastKeyTime <= MAX_CLICK_AGE_MS && lastKeyTime >= last.time)) {
+    // A key press, or a click in another frame: not decided here.
+    return false;
+  }
+  const found = last.found;
+  if (inGlobalCaptureListener()) {
+    return !(found && found.link);
+  }
+  // A page's own links and controls may well lead elsewhere; plain page area
+  // doesn't.
+  return !(found && (found.link || found.control));
+}
+
+const navigationApi = win.navigation;
+if (navigationApi && typeof navigationApi.addEventListener === 'function') {
+  navigationApi.addEventListener('navigate', event => {
+    try {
+      if (win !== win.top || !event.cancelable || event.userInitiated ||
+          event.hashChange || event.downloadRequest !== null ||
+          (event.navigationType !== 'push' &&
+           event.navigationType !== 'replace')) {
+        return;
+      }
+      const destination = parse(event.destination.url);
+      if (!destination || !isWeb(destination) ||
+          siteOf(destination.hostname) === ownSite) {
+        return;
+      }
+      if (refusesNavigation()) {
+        event.preventDefault();
+        lastRefusalTime = nowOf();
+        refuse(destination.href, 'navigate');
+      }
+    } catch (e) {
+      // Let it go.
+    }
+  });
+}
 
 // A script clicking a link into a new window.
 function refusesLink(anchor) {
