@@ -19,6 +19,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '159.0.8154.53',
+    date: '2026-11-28',
+    changes: [
+      'The ad blocker\'s shield in the toolbar is green while the ad ' +
+          'blocker is on and red while it is off (or off for the site).',
+      'Video players that ignored clicks now start on the first click. Some ' +
+          'sites put an invisible ad layer over the player that only went ' +
+          'away after its pop-up opened; REBA now clears it.',
+      'The pop-up guard also stops "tab-unders": a site that opens itself ' +
+          'again in a new tab and sends the tab you were on to an ad.',
+      'Updated to the latest Chromium 159 build, with its security fixes.',
+    ],
+  },
+  {
     version: '159.0.8154.45',
     date: '2026-11-24',
     changes: [
