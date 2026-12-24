@@ -59,7 +59,10 @@ MostVisitedPrefObserver::~MostVisitedPrefObserver() = default;
 // static
 void MostVisitedPrefObserver::RegisterProfilePrefs(
     PrefRegistrySimple* registry) {
-  registry->RegisterBooleanPref(ntp_prefs::kNtpCustomLinksVisible, true);
+  // REBA: "Most visited sites" is the default (it was "My shortcuts"), so the
+  // tiles keep following the browsing history. "My shortcuts" turns into a
+  // fixed list on the first tile edit.
+  registry->RegisterBooleanPref(ntp_prefs::kNtpCustomLinksVisible, false);
   registry->RegisterBooleanPref(ntp_prefs::kNtpEnterpriseShortcutsVisible,
                                 false);
   registry->RegisterBooleanPref(ntp_prefs::kNtpShortcutsVisible, true);
@@ -79,7 +82,7 @@ void MostVisitedPrefObserver::RegisterProfilePrefs(
 // static
 void MostVisitedPrefObserver::ResetProfilePrefs(PrefService* prefs) {
   ntp_tiles::MostVisitedSites::ResetProfilePrefs(prefs);
-  prefs->SetBoolean(ntp_prefs::kNtpCustomLinksVisible, true);
+  prefs->SetBoolean(ntp_prefs::kNtpCustomLinksVisible, false);
   prefs->SetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible, false);
   prefs->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
   prefs->SetInteger(ntp_prefs::kNtpShortcutsMaxCount,
