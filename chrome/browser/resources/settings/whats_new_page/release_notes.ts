@@ -19,6 +19,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '160.0.8195.84',
+    date: '2026-12-24',
+    changes: [
+      'Updated to the newest Chromium 160 build, with its security fixes.',
+      'The New Tab page shows your most visited sites by default, so the ' +
+          'tiles keep following your browsing. To pin your own list ' +
+          'instead, choose "My shortcuts" under Customize > Shortcuts.',
+    ],
+  },
+  {
     version: '160.0.8195.45',
     date: '2026-12-23',
     changes: [
