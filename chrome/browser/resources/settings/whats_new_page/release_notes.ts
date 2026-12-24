@@ -19,6 +19,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '160.0.8195.45',
+    date: '2026-12-23',
+    changes: [
+      'Updated to Chromium 160, with its security fixes and improvements.',
+    ],
+  },
+  {
     version: '159.0.8154.53',
     date: '2026-11-28',
     changes: [
